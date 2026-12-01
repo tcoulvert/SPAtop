@@ -175,10 +175,10 @@ def digiflow(arr: np.ndarray, bins: np.ndarray, allow_underflow: bool=False, all
 
 def pureff(func):
     # calculate purity/efficiency
-    def calc_pureff(LUT, bins):
+    def calc_pureff(LUT, bins, type_: str=''):
         if LUT is None: return None, None
 
-        retrieved, pt = func(LUT, bins)
+        retrieved, pt = func(LUT, bins, type_=type_)
 
         Tops = np.array([top for top in LUT])
 
@@ -200,23 +200,25 @@ def pureff(func):
     return calc_pureff
 
 @pureff
-def calc_pur(LUT, bins):
+def calc_pur(LUT, bins, type_: str=''):
     predicted = LUT.flatten()[3::LUT.shape[-1]]
     matched = LUT.flatten()[1::LUT.shape[-1]]
     reco_pt = LUT.flatten()[5::LUT.shape[-1]]
 
     prediction_mask = (predicted == 1)
     retrieved = matched[prediction_mask]
+    print(f"{type_} Avg. purity = {np.mean(retrieved, axis=None)}")
     pt = reco_pt[prediction_mask]
     return retrieved, pt
 
 @pureff
-def calc_eff(LUT, bins):
+def calc_eff(LUT, bins, type_: str=''):
     valid = LUT.flatten()[0::LUT.shape[-1]]
     matched = LUT.flatten()[1::LUT.shape[-1]]
     gen_pt = LUT.flatten()[4::LUT.shape[-1]]
 
     target_mask = (valid == 1)
     retrieved = matched[target_mask]
+    print(f"{type_} Avg. efficiency = {np.mean(retrieved, axis=None)}")
     pt = gen_pt[target_mask]
     return retrieved, pt

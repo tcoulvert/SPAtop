@@ -553,12 +553,17 @@ def main(in_files, in_file_type, out_file, train_frac, n_tops, n_targets, min_va
     for file_name in in_files:
         if re.match('root://', file_name):
             print(' '.join(['xrdfs', '//'.join(file_name.split('//')[:2])+'/', 'ls', '-R', '/'+file_name.split('//')[2]]))
-            xrdfs_files = subprocess.run(['xrdfs', '//'.join(file_name.split('//')[:2])+'/', 'ls', '-R', '/'+file_name.split('//')[2]], capture_output=True, text=True)
-            expanded_in_files.extend(['//'.join(file_name.split('//')[:2])+'/'+xrdfs_file for xrdfs_file in xrdfs_files.stdout.split() if xrdfs_file.endswith('.root')])
+            xrdfs_files = subprocess.run(['xrdfs', '//'.join(file_name.split('//')[:2])+'/', 'ls', '-SR', '/'+file_name.split('//')[2]], capture_output=True, text=True)
+            expanded_in_files.extend([
+                '//'.join(file_name.split('//')[:2])+'/'+xrdfs_file for xrdfs_file in xrdfs_files.stdout.split() 
+                if xrdfs_file.endswith('.root')
+            ])
         elif os.path.isdir(file_name):
             print(f"found directory: {file_name}")
-            for root_file in glob.glob(os.path.join(file_name, '*.root')):
-                expanded_in_files.append(root_file)
+            expanded_in_files.extend([
+                root_file for root_file in sorted(glob.glob(os.path.join(file_name, '*.root')), key=os.path.getsize)
+                if os.path.getsize(root_file) > 1_000_000  # 1 MB
+            ])
         else:
             expanded_in_files.append(file_name)
     in_files = expanded_in_files
@@ -596,8 +601,7 @@ def main(in_files, in_file_type, out_file, train_frac, n_tops, n_targets, min_va
             list(in_files[i*condor_files_per_job:(i+1)*condor_files_per_job]) 
             for i in range(math.ceil(len(in_files) / condor_files_per_job))
         ]
-        # submitter = LPCCITVanillaSubmitter(job_filepaths, in_file_type, out_file, train_frac, n_tops, n_targets, min_valid_targets, queue=condor_queue, memory=condor_memory, cpus=condor_cpus, disk=condor_disk, location=condor_location)
-        submitter = LPCCITVanillaSubmitter([job_filepaths[0][0]], in_file_type, out_file, train_frac, n_tops, n_targets, min_valid_targets, queue=condor_queue, memory=condor_memory, cpus=condor_cpus, disk=condor_disk, location=condor_location)
+        submitter = LPCCITVanillaSubmitter(job_filepaths, in_file_type, out_file, train_frac, n_tops, n_targets, min_valid_targets, queue=condor_queue, memory=condor_memory, cpus=condor_cpus, disk=condor_disk, location=condor_location)
         submitter.submit()
 
 

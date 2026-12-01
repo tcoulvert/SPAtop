@@ -7,11 +7,14 @@ import h5py
 import numba as nb
 import numpy as np
 import matplotlib.pyplot as plt
+import mplhep as hep
 from sklearn.metrics import roc_curve, auc
 
 import awkward as ak
 import vector as vec
+
 vec.register_awkward()
+hep.style.use(hep.style.ROOT)
 
 N_TOPS = 2
 TOP_MASS = 172.52  # GeV
@@ -29,7 +32,16 @@ parser.add_argument(
     "in_file", metavar="in-file", type=str, help="Filepath to h5 file to perform the analysis emulation over"
 )
 parser.add_argument(
-    "out_file", metavar="out-file", type=str, help="Filepath to h5 file to output the analysis emulation selections"
+    "--out-file", default="", type=str, help="Filepath to h5 file to output the analysis emulation selections"
+)
+parser.add_argument(
+    "--chi2-fr-cut", default=FILL_VALUE, type=float, help="Maximum value for FR χ² to be accepted, defaults to no cut"
+)
+parser.add_argument(
+    "--chi2-sr-cut", default=FILL_VALUE, type=float, help="Maximum value for SR χ² to be accepted, defaults to no cut"
+)
+parser.add_argument(
+    "--dump-chi2", default="", type=str, help="Directory path to save χ² distributions for SR and FR tops"
 )
 parser.add_argument(
     "--dry-run", action="store_true", help="Flag to setup script but not actually run anything"
@@ -37,7 +49,12 @@ parser.add_argument(
 args = parser.parse_args()
 IN_FILEPATH = args.in_file
 OUT_FILEPATH = args.out_file
+MAKEOUT = (OUT_FILEPATH != "")
+CHI2_FR_CUT = args.chi2_fr_cut
+CHI2_SR_CUT = args.chi2_sr_cut
 DRY_RUN = args.dry_run
+PLOT_DIRPATH = args.dump_chi2
+PLOTCHI2 = (PLOT_DIRPATH != "")
 
 ################################################
 # 1) Load arrays
@@ -176,15 +193,16 @@ t = ak.with_field(t, ((t.mass - TOP_MASS) / TOP_SIGMA)**2, "chi2")
 
 t_mask = (t["deltaR"] > AK8_SIZE)
 
-selected_qq, selected_b = [], []
+selected_qq, selected_b, selected_chi2 = [], [], []
 for i in range(N_TOPS):
     chi2_SRqq = ak.where(t_mask, t["chi2"], FILL_VALUE)
     best_idx = ak.argmin(chi2_SRqq, axis=1)
     best_chi2 = ak.firsts(chi2_SRqq[ak.local_index(chi2_SRqq) == best_idx], axis=1)
     best_t = ak.firsts(t[ak.local_index(t) == best_idx], axis=1)
 
-    good_chi2 = ((N_TOPS - n_selected_tops) > i) & (best_chi2 != FILL_VALUE)
+    good_chi2 = ((N_TOPS - n_selected_tops) > i) & (best_chi2 != FILL_VALUE) & (best_chi2 < CHI2_SR_CUT)
     selected_qq.append(ak.mask(best_t.w, good_chi2)); selected_b.append(ak.mask(best_t.b, good_chi2))
+    selected_chi2.append(ak.mask(best_chi2, good_chi2))
 
     t_mask = t_mask & (
         ((t.w["index"] != best_t.w["index"]) & (t.b["index"] != best_t.b["index"]))
@@ -194,6 +212,7 @@ for i in range(N_TOPS):
 
 selected_qq = ak.concatenate([selection[:, np.newaxis] for selection in selected_qq], axis=1)
 selected_b = ak.concatenate([selection[:, np.newaxis] for selection in selected_b], axis=1)
+sr_selected_chi2 = ak.concatenate([selection[:, np.newaxis] for selection in selected_chi2], axis=1)
 
 n_selected_tops = n_selected_tops + ak.sum(~ak.is_none(selected_qq, axis=1), axis=1)
 print(f"n_selected after Semi-Resolved = {np.unique(n_selected_tops, return_counts=True)}")
@@ -254,16 +273,17 @@ t = ak.with_field(t, ((t.w.mass - W_MASS) / W_SIGMA )**2 + ((t.mass - TOP_MASS) 
 
 t_mask = (t['sumdeltaR'] > 3*AK5_SIZE)
 
-selected_b, selected_q1, selected_q2 = [], [], []
+selected_b, selected_q1, selected_q2, selected_chi2 = [], [], [], []
 for i in range(N_TOPS):
     chi2_FR = ak.where(t_mask, t["chi2"], FILL_VALUE)
     best_idx = ak.argmin(chi2_FR, axis=1)
     best_chi2 = ak.firsts(chi2_FR[ak.local_index(chi2_FR) == best_idx], axis=1)
     best_t = ak.firsts(t[ak.local_index(t) == best_idx], axis=1)
 
-    good_chi2 = ((N_TOPS - n_selected_tops) > i) & (best_chi2 != FILL_VALUE)
+    good_chi2 = ((N_TOPS - n_selected_tops) > i) & (best_chi2 != FILL_VALUE) & (best_chi2 < CHI2_FR_CUT)
     selected_b.append(ak.mask(best_t.b, good_chi2))
     selected_q1.append(ak.mask(best_t.w.j1, good_chi2)); selected_q2.append(ak.mask(best_t.w.j2, good_chi2))
+    selected_chi2.append(ak.mask(best_chi2, good_chi2))
 
     t_mask = t_mask & (
         ((t.w.j1["index"] != best_t.w.j1["index"]) 
@@ -278,6 +298,7 @@ for i in range(N_TOPS):
 selected_b = ak.concatenate([selection[:, np.newaxis] for selection in selected_b], axis=1)
 selected_q1 = ak.concatenate([selection[:, np.newaxis] for selection in selected_q1], axis=1)
 selected_q2 = ak.concatenate([selection[:, np.newaxis] for selection in selected_q2], axis=1)
+fr_selected_chi2 = ak.concatenate([selection[:, np.newaxis] for selection in selected_chi2], axis=1)
 
 n_selected_tops = n_selected_tops + ak.sum(~ak.is_none(selected_q1, axis=1), axis=1)
 print(f"n_selected after Fully-Resolved = {np.unique(n_selected_tops, return_counts=True)}")
@@ -288,36 +309,118 @@ for i in range(N_TOPS):
     dataset[f'TARGETS/FRt{i+1}/q2'] = ak.fill_none(selected_q2["index"][:, i], -1)
     dataset[f'TARGETS/FRt{i+1}/assignment_probability'] = dataset[f'TARGETS/FRt{i+1}/detection_probability']
 
-
 ################################################
 ## Outputs ##
 ################################################
 
 ################################################
-# Save out new h5 file
-if os.path.exists(OUT_FILEPATH): os.remove(OUT_FILEPATH)
-with h5py.File(OUT_FILEPATH, 'a') as f:
-    with h5py.File(IN_FILEPATH, 'r') as test_f:
-        for jet_class in test_f['INPUTS'].keys():
-            for variable in test_f['INPUTS'][jet_class].keys():
-                if f'INPUTS/{jet_class}/{variable}' not in f:
-                    f[f'INPUTS/{jet_class}/{variable}'] = test_f[f'INPUTS/{jet_class}/{variable}'][:]
-
-    for label, column in dataset.items():
-        # print(f"{label}, {ak.type(column)} - \n  {column}")
-        f[label] = ak.to_numpy(column, allow_missing=False)
+# Plots χ² distributions
+def chi2_figure(hists: list, labels: list, range_: tuple[float, float], bins_: int, title: str, savepath: str):
+    plt.figure(figsize=(12, 10))
+    plt.hist(hists, range=range_, bins=bins_, label=labels, stacked=True)
+    plt.xlabel(r'$\chi^2$')
+    plt.ylabel("N. evts")
+    plt.yscale('log')
+    plt.title(title)
+    plt.grid(True)
+    plt.legend()
+    os.makedirs(PLOT_DIRPATH, exist_ok=True)
+    plt.savefig(os.path.join(PLOT_DIRPATH, savepath))
+def plot_chi2(chi2, mode: str, cut: float=FILL_VALUE, range_: tuple[float, float]=(0, 200), bins_: int=50):
+    if cut != FILL_VALUE: range_ = (range_[0], cut)
+    all_chi2, all_corr, all_valid = [], [], []
+    for i in range(N_TOPS):
+        padded_chi2 = ak.fill_none(chi2[:, i], -1)
+        padded_chi2 = ak.where(padded_chi2 < cut, padded_chi2, FILL_VALUE)
+        correct_t = ak.any([correct_mask(dataset, i+1, topidx+1, mode=mode) for topidx in range(N_TOPS)], axis=0)
+        valid_t = ak.any([valid_mask(dataset, topidx+1, mode=mode) for topidx in range(N_TOPS)], axis=0)
+        chi2_figure(
+            # [padded_chi2[(correct_t & valid_t)], padded_chi2[(correct_t & ~valid_t)], padded_chi2[~correct_t]], 
+            # ["Valid & Correct", "Invalid & Correct", "Wrong"],
+            [padded_chi2[(correct_t & valid_t)], padded_chi2[~correct_t]], 
+            ["Correct", "Wrong"],
+            range_, bins_,
+            r'$\chi^2$'+f" Distributions for Top{i+1} {mode} Candidates", f"{mode}_chisq{('_lt'+str(cut).replace('.', 'p')) if cut != FILL_VALUE else ''}_top{i+1}.png"
+        )
+        all_chi2.append(padded_chi2); all_corr.append(correct_t), all_valid.append(valid_t)
+    padded_chi2 = ak.flatten(ak.Array(all_chi2)); correct_t = ak.flatten(ak.Array(all_corr)); valid_t = ak.flatten(ak.Array(all_valid))
+    chi2_figure(
+        [padded_chi2[(correct_t & valid_t)], padded_chi2[~correct_t]], 
+        ["Correct", "Wrong"],
+        range_, bins_,
+        r'$\chi^2$'+f" Distributions for All {mode} Top Candidates", 
+        f"{mode}_chisq{('_lt'+str(cut).replace('.', 'p')) if cut != FILL_VALUE else ''}_alltops.png"
+    )
 
 ################################################
 # Computes if χ² method found correct tops
-def correct_mask(dataset, top_idx):
-    return (
-        (dataset[f'TARGETS/FBt{i+1}/bqq'] == tgt_FB_dict[f'FBt{top_idx}/bqq'])
-        | (
-            (dataset[f'TARGETS/SRqqt{i+1}/b'] == tgt_SRqq_dict[f'SRqqt{top_idx}/b'])
-            & (dataset[f'TARGETS/SRqqt{i+1}/qq'] == tgt_SRqq_dict[f'SRqqt{top_idx}/qq'])
-        ) | (
-            (dataset[f'TARGETS/FRt{i+1}/b'] == tgt_FR_dict[f'FRt{top_idx}/b'])
-            & (dataset[f'TARGETS/FRt{i+1}/q1'] == tgt_FR_dict[f'FRt{top_idx}/q1'])
-            & (dataset[f'TARGETS/FRt{i+1}/q2'] == tgt_FR_dict[f'FRt{top_idx}/q2'])
+def correct_mask(dataset, pred_idx, top_idx, mode: str='all'):
+    if mode == 'all':
+        return (
+            (dataset[f'TARGETS/FBt{pred_idx}/bqq'] == tgt_FB_dict[f'FBt{top_idx}/bqq'])
+            | (
+                (dataset[f'TARGETS/SRqqt{pred_idx}/b'] == tgt_SRqq_dict[f'SRqqt{top_idx}/b'])
+                & (dataset[f'TARGETS/SRqqt{pred_idx}/qq'] == tgt_SRqq_dict[f'SRqqt{top_idx}/qq'])
+            ) | (
+                (dataset[f'TARGETS/FRt{pred_idx}/b'] == tgt_FR_dict[f'FRt{top_idx}/b'])
+                & (dataset[f'TARGETS/FRt{pred_idx}/q1'] == tgt_FR_dict[f'FRt{top_idx}/q1'])
+                & (dataset[f'TARGETS/FRt{pred_idx}/q2'] == tgt_FR_dict[f'FRt{top_idx}/q2'])
+            )
         )
-    )
+    elif mode == 'FB':
+        return (dataset[f'TARGETS/FBt{pred_idx}/bqq'] == tgt_FB_dict[f'FBt{top_idx}/bqq'])
+    elif mode == 'SR':
+        return (
+            (dataset[f'TARGETS/SRqqt{pred_idx}/b'] == tgt_SRqq_dict[f'SRqqt{top_idx}/b'])
+            & (dataset[f'TARGETS/SRqqt{pred_idx}/qq'] == tgt_SRqq_dict[f'SRqqt{top_idx}/qq'])
+        )
+    elif mode == 'FR':
+        return (
+            (dataset[f'TARGETS/FRt{pred_idx}/b'] == tgt_FR_dict[f'FRt{top_idx}/b'])
+            & (
+                (
+                    (dataset[f'TARGETS/FRt{pred_idx}/q1'] == tgt_FR_dict[f'FRt{top_idx}/q1'])
+                    & (dataset[f'TARGETS/FRt{pred_idx}/q2'] == tgt_FR_dict[f'FRt{top_idx}/q2'])
+                ) | (
+                    (dataset[f'TARGETS/FRt{pred_idx}/q1'] == tgt_FR_dict[f'FRt{top_idx}/q2'])
+                    & (dataset[f'TARGETS/FRt{pred_idx}/q2'] == tgt_FR_dict[f'FRt{top_idx}/q1'])
+                )
+            )
+        )
+
+################################################
+# Computes if event has valid tops
+def valid_mask(dataset, top_idx, mode: str='all'):
+    if mode == 'all':
+        return (
+            (tgt_FB_dict[f'FBt{top_idx}/mask'])
+            | (tgt_SRqq_dict[f'SRqqt{top_idx}/mask'])
+            | (tgt_FR_dict[f'FRt{top_idx}/mask'])
+        )
+    elif mode == 'FB':
+        return (tgt_FB_dict[f'FBt{top_idx}/mask'])
+    elif mode == 'SR':
+        return (tgt_SRqq_dict[f'SRqqt{top_idx}/mask'])
+    elif mode == 'FR':
+        return (tgt_FR_dict[f'FRt{top_idx}/mask'])
+
+################################################
+# Save out new h5 file
+if MAKEOUT:
+    if os.path.exists(OUT_FILEPATH): os.remove(OUT_FILEPATH)
+    with h5py.File(OUT_FILEPATH, 'a') as f:
+        with h5py.File(IN_FILEPATH, 'r') as test_f:
+            for jet_class in test_f['INPUTS'].keys():
+                for variable in test_f['INPUTS'][jet_class].keys():
+                    if f'INPUTS/{jet_class}/{variable}' not in f:
+                        f[f'INPUTS/{jet_class}/{variable}'] = test_f[f'INPUTS/{jet_class}/{variable}'][:]
+    
+        for label, column in dataset.items():
+            # print(f"{label}, {ak.type(column)} - \n  {column}")
+            f[label] = ak.to_numpy(column, allow_missing=False)
+
+################################################
+# Plot FR and SR Top χ² histograms
+if PLOTCHI2: 
+    plot_chi2(fr_selected_chi2, 'FR', cut=CHI2_FR_CUT, bins_=50)
+    plot_chi2(sr_selected_chi2, 'SR', cut=CHI2_SR_CUT, bins_=50)

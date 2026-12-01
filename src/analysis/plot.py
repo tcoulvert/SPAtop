@@ -9,8 +9,8 @@ from src.analysis.merged import parse_merged_w_target
 from src.analysis.utils import calc_pur, calc_eff
 
 # plt.rcParams.update({'font.size': 20})
-hep.style.use(hep.style.ROOT)
-colors = ['#3f90da', '#ffa90e', '#bd1f01', '#94a4a2', '#832db6', '#92dadd', '#e76300', '#717581', '#b9ac70']
+# hep.style.use(hep.style.ROOT)
+# colors = ['#3f90da', '#ffa90e', '#bd1f01', '#94a4a2', '#832db6', '#92dadd', '#e76300', '#717581', '#b9ac70']
 
 def calc_pur_eff(target_path, pred_path, bins_dict, mode: str='pur_eff', chi2: bool=False):
     # open files
@@ -39,17 +39,17 @@ def calc_pur_eff(target_path, pred_path, bins_dict, mode: str='pur_eff', chi2: b
     ## calculate efficiencies and purities for b+r, b, and r (and srqq, srbq if available) ##
     results = {}
     if 'pur' in mode.lower():
-        results["pur_m"], results["purerr_m"] = calc_pur(LUT_merged, bins_dict['all'])
-        results["pur_b"], results["purerr_b"] = calc_pur(LUT_boosted, bins_dict['FB'])
-        results["pur_r"], results["purerr_r"] = calc_pur(LUT_resolved, bins_dict['FR'])
-        results["pur_srqq"], results["purerr_srqq"] = calc_pur(LUT_semiresolved_qq, bins_dict['SRqq'])
-        results["pur_srbq"], results["purerr_srbq"] = calc_pur(LUT_semiresolved_bq, bins_dict['SRbq'])
+        results["pur_m"], results["purerr_m"] = calc_pur(LUT_merged, bins_dict['all'], type_='Merged')
+        results["pur_b"], results["purerr_b"] = calc_pur(LUT_boosted, bins_dict['FB'], type_='FB')
+        results["pur_r"], results["purerr_r"] = calc_pur(LUT_resolved, bins_dict['FR'], type_='FR')
+        results["pur_srqq"], results["purerr_srqq"] = calc_pur(LUT_semiresolved_qq, bins_dict['SRqq'], type_='SRqq')
+        results["pur_srbq"], results["purerr_srbq"] = calc_pur(LUT_semiresolved_bq, bins_dict['SRbq'], type_='SRbq')
     if 'eff' in mode.lower():
-        results["eff_m"], results["efferr_m"] = calc_eff(LUT_merged, bins_dict['all'])
-        results["eff_b"], results["efferr_b"] = calc_eff(LUT_boosted, bins_dict['FB'])
-        results["eff_r"], results["efferr_r"] = calc_eff(LUT_resolved, bins_dict['FR'])
-        results["eff_srqq"], results["efferr_srqq"] = calc_eff(LUT_semiresolved_qq, bins_dict['SRqq'])
-        results["eff_srbq"], results["efferr_srbq"] = calc_eff(LUT_semiresolved_bq, bins_dict['SRbq'])
+        results["eff_m"], results["efferr_m"] = calc_eff(LUT_merged, bins_dict['all'], type_='Merged')
+        results["eff_b"], results["efferr_b"] = calc_eff(LUT_boosted, bins_dict['FB'], type_='FB')
+        results["eff_r"], results["efferr_r"] = calc_eff(LUT_resolved, bins_dict['FR'], type_='FR')
+        results["eff_srqq"], results["efferr_srqq"] = calc_eff(LUT_semiresolved_qq, bins_dict['SRqq'], type_='SRqq')
+        results["eff_srbq"], results["efferr_srbq"] = calc_eff(LUT_semiresolved_bq, bins_dict['SRbq'], type_='SRbq')
 
     pred_h5.close(); target_h5.close()
 
@@ -162,36 +162,42 @@ def plot_pur_eff_w_dict(
         width = lambda centers, xerr: (midpoint(centers) - centers[0]) + xerr[0]
 
         # merged
-        ax_m[0].errorbar(x=bin_centers_dict['all'], y=results["pur_m"], xerr=xerr_dict['all'], yerr=results["purerr_m"], fmt="o", capsize=5, label=tag, color=colors[i])
-        ax_m[1].errorbar(x=bin_centers_dict['all'], y=results["eff_m"], xerr=xerr_dict['all'], yerr=results["efferr_m"], fmt="o", capsize=5, label=tag, color=colors[i])
-        # ax_m[0].step(x=bin_centers_dict['all'], y=results["pur_m"], label=tag, linewidth=2.0, where='mid', color=colors[i])
-        # ax_m[1].step(x=bin_centers_dict['all'], y=results["eff_m"], label=tag, linewidth=2.0, where='mid', color=colors[i])
-        # ax_m[0].errorbar(x=bin_centers_dict['all'], y=results["pur_m"], yerr=results["purerr_m"], fmt="none", capsize=0, linewidth=2.0, color=colors[i])
-        # ax_m[1].errorbar(x=bin_centers_dict['all'], y=results["eff_m"], yerr=results["efferr_m"], fmt="none", capsize=0, linewidth=2.0, color=colors[i])
+        # if i == 0:
+        #     ax_m[0].errorbar(x=bin_centers_dict['all'], y=results["pur_m"], xerr=xerr_dict['all'], yerr=results["purerr_m"], fmt="o", capsize=5, label=tag)
+        #     ax_m[1].errorbar(x=bin_centers_dict['all'], y=results["eff_m"], xerr=xerr_dict['all'], yerr=results["efferr_m"], fmt="o", capsize=5, label=tag)
+        # if i == 1:
+        #     ax_m[0].errorbar(x=bin_centers_dict['all'], y=results["pur_m"], xerr=xerr_dict['all'], yerr=results["purerr_m"], fmt="o", capsize=5, label=tag, color='#92dadd')
+        #     ax_m[1].errorbar(x=bin_centers_dict['all'], y=results["eff_m"], xerr=xerr_dict['all'], yerr=results["efferr_m"], fmt="o", capsize=5, label=tag, color='#92dadd')
+        # ax_m[0].step(x=bin_centers_dict['all'], y=results["pur_m"], label=tag, linewidth=2.0, where='mid')
+        # ax_m[1].step(x=bin_centers_dict['all'], y=results["eff_m"], label=tag, linewidth=2.0, where='mid')
+        # ax_m[0].errorbar(x=bin_centers_dict['all'], y=results["pur_m"], yerr=results["purerr_m"], fmt="none", capsize=0, linewidth=2.0)
+        # ax_m[1].errorbar(x=bin_centers_dict['all'], y=results["eff_m"], yerr=results["efferr_m"], fmt="none", capsize=0, linewidth=2.0)
+        ax_m[0].errorbar(x=bin_centers_dict['all'], y=results["pur_m"], xerr=xerr_dict['all'], yerr=results["purerr_m"], fmt="o", capsize=5, label=tag)
+        ax_m[1].errorbar(x=bin_centers_dict['all'], y=results["eff_m"], xerr=xerr_dict['all'], yerr=results["efferr_m"], fmt="o", capsize=5, label=tag)
         # boosted
         if results["pur_b"] is not None:
-            ax_b[0].errorbar(x=bin_centers_dict['FB'], y=results["pur_b"], xerr=xerr_dict['FB'], yerr=results["purerr_b"], fmt="o", capsize=5, label=tag, color=colors[i])
-            ax_b[1].errorbar(x=bin_centers_dict['FB'], y=results["eff_b"], xerr=xerr_dict['FB'], yerr=results["efferr_b"], fmt="o", capsize=5, label=tag, color=colors[i])
+            ax_b[0].errorbar(x=bin_centers_dict['FB'], y=results["pur_b"], xerr=xerr_dict['FB'], yerr=results["purerr_b"], fmt="o", capsize=5, label=tag)
+            ax_b[1].errorbar(x=bin_centers_dict['FB'], y=results["eff_b"], xerr=xerr_dict['FB'], yerr=results["efferr_b"], fmt="o", capsize=5, label=tag)
             if plot_emu_boost:
                 ax_b[0].errorbar(x=midpoint(bin_centers_dict['FB']), y=0.49, xerr=width(bin_centers_dict['FB'], xerr_dict['FB']), yerr=0.0047, fmt="o", capsize=5, label="PNet TvsQCD Emulation", color="magenta")
                 ax_b[1].errorbar(x=midpoint(bin_centers_dict['FB']), y=0.42, xerr=width(bin_centers_dict['FB'], xerr_dict['FB']), yerr=0.0040, fmt="o", capsize=5, label="PNet TvsQCD Emulation", color="magenta")
                 plot_emu_boost = False
         # resolved
         if results["pur_r"] is not None:
-            ax_r[0].errorbar(x=bin_centers_dict['FR'], y=results["pur_r"], xerr=xerr_dict['FR'], yerr=results["purerr_r"], fmt="o", capsize=5, label=tag, color=colors[i])
-            ax_r[1].errorbar(x=bin_centers_dict['FR'], y=results["eff_r"], xerr=xerr_dict['FR'], yerr=results["efferr_r"], fmt="o", capsize=5, label=tag, color=colors[i])
+            ax_r[0].errorbar(x=bin_centers_dict['FR'], y=results["pur_r"], xerr=xerr_dict['FR'], yerr=results["purerr_r"], fmt="o", capsize=5, label=tag)
+            ax_r[1].errorbar(x=bin_centers_dict['FR'], y=results["eff_r"], xerr=xerr_dict['FR'], yerr=results["efferr_r"], fmt="o", capsize=5, label=tag)
         # semi-resolved qq
         if results["pur_srqq"] is not None:
-            ax_srqq[0].errorbar(x=bin_centers_dict['SRqq'], y=results["pur_srqq"], xerr=xerr_dict['SRqq'], yerr=results["purerr_srqq"], fmt="o", capsize=5, label=tag, color=colors[i])
-            ax_srqq[1].errorbar(x=bin_centers_dict['SRqq'], y=results["eff_srqq"], xerr=xerr_dict['SRqq'], yerr=results["efferr_srqq"], fmt="o", capsize=5, label=tag, color=colors[i])
+            ax_srqq[0].errorbar(x=bin_centers_dict['SRqq'], y=results["pur_srqq"], xerr=xerr_dict['SRqq'], yerr=results["purerr_srqq"], fmt="o", capsize=5, label=tag)
+            ax_srqq[1].errorbar(x=bin_centers_dict['SRqq'], y=results["eff_srqq"], xerr=xerr_dict['SRqq'], yerr=results["efferr_srqq"], fmt="o", capsize=5, label=tag)
             if plot_emu_semi:
                 ax_srqq[0].errorbar(x=midpoint(bin_centers_dict['SRqq']), y=0.89, xerr=width(bin_centers_dict['SRqq'], xerr_dict['SRqq']), yerr=0.0048, fmt="o", capsize=5, label="PNet WvsQCD Emulation", color="magenta")
                 ax_srqq[1].errorbar(x=midpoint(bin_centers_dict['SRqq']), y=0.29, xerr=width(bin_centers_dict['SRqq'], xerr_dict['SRqq']), yerr=0.0013, fmt="o", capsize=5, label="PNet WvsQCD Emulation", color="magenta")
                 plot_emu_semi = False
         # semi-resolved bq
         if results["pur_srbq"] is not None:
-            ax_srbq[0].errorbar(x=bin_centers_dict['SRbq'], y=results["pur_srbq"], xerr=xerr_dict['SRbq'], yerr=results["purerr_srbq"], fmt="o", capsize=5, label=tag, color=colors[i])
-            ax_srbq[1].errorbar(x=bin_centers_dict['SRbq'], y=results["eff_srbq"], xerr=xerr_dict['SRbq'], yerr=results["efferr_srbq"], fmt="o", capsize=5, label=tag, color=colors[i])
+            ax_srbq[0].errorbar(x=bin_centers_dict['SRbq'], y=results["pur_srbq"], xerr=xerr_dict['SRbq'], yerr=results["purerr_srbq"], fmt="o", capsize=5, label=tag)
+            ax_srbq[1].errorbar(x=bin_centers_dict['SRbq'], y=results["eff_srbq"], xerr=xerr_dict['SRbq'], yerr=results["efferr_srbq"], fmt="o", capsize=5, label=tag)
 
 
     ## adjust limits and legends ##

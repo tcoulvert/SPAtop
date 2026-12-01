@@ -98,7 +98,6 @@ def nbgenerate_LUT(
                         exact_matched_tops[valid_top_idx] = pred_idx
                         break
                 if valid_top_idx in exact_matched_tops: break #prevents candidate that exactly matches both tops' targets to be credited to both
-                
 
         class_matched_tops = nb.typed.Dict.empty(key_type=nb.types.int64, value_type=nb.types.int64)
         for valid_top_idx in valid_tops.keys():
@@ -208,9 +207,8 @@ def parse_merged_w_target(
     testfile, predfile, reco_regex: str='', chi2: bool=False, small_jet_radius: float=0.5
 ):  
     # handle different pl version
-    if "TARGETS" not in predfile.keys():
-        predfile["INPUTS"] = predfile["SpecialKey.Inputs"]
-        predfile["TARGETS"] = predfile["SpecialKey.Targets"]
+    if "INPUTS" not in predfile.keys(): predfile["INPUTS"] = predfile["SpecialKey.Inputs"]
+    if "TARGETS" not in predfile.keys(): predfile["TARGETS"] = predfile["SpecialKey.Targets"]
     
     print(f"Processing reco: {reco_regex}")
     global N_TOPS, N_AK5_JETS, N_AK8_JETS, DELTARS, SYMMETRIES

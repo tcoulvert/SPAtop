@@ -19,7 +19,7 @@ bins_dict = {
     'FR': np.arange(0, 300, 10),
     'SRqq': np.arange(100, 400, 10),
     'SRbq': np.arange(100, 400, 10),
-    'FB': np.arange(200, 1000, 50),
+    'FB': np.arange(400, 1000, 50),
     'all': np.arange(0, 1000, 50),
 }
 
