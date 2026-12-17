@@ -31,8 +31,8 @@ logging.basicConfig(level=logging.INFO)
 ################################
 
 
-MIN_JET_PT = 30  # 20
-MIN_FJET_PT = 150  # 200
+MIN_JET_PT = 50  # 20 -> 30
+MIN_FJET_PT = 400  # 200 -> 150
 PROJECT_DIR = Path(__file__).resolve().parents[3]
 
 RNG = np.random.default_rng(seed=21)
@@ -339,7 +339,8 @@ def get_jets(arrays, n_tops, n_targets, njets, nfjets):
     event_mask = (
         ak.num(pt[pt > MIN_JET_PT])             # resolved-like
         + 3*ak.num(fj_pt[fj_pt > MIN_FJET_PT])  # boosted-like
-        >= 3
+        # >= 3
+        >= 3*n_tops
     )  # "at least 1 top should be reconstructable at least 1 way"
     print('-'*60+'\n'+f'Nevts before pre-selection: {ak.num(event_mask, axis=0)}')
     print(f'Nevts passing Jet (Reco) event pre-selection: {ak.sum(event_mask, axis=0)}')
