@@ -10,7 +10,7 @@ from src.analysis.utils import calc_pur, calc_eff
 
 plt.rcParams.update({'font.size': 8})  # 'text.usetex': True
 hep.style.use(hep.style.ROOT)
-colors = ['#3f90da', '#ffa90e', '#bd1f01', '#94a4a2', '#832db6', '#92dadd', '#e76300', '#717581', '#b9ac70']
+colors = ['#3f90da', '#ffa90e', '#bd1f01', '#94a4a2', '#832db6', '#92dadd', '#e76300', '#717581', '#b9ac70']  # '#01bd9b' for vanilla
 
 def calc_pur_eff(target_path, pred_path, bins_dict, mode: str='pur_eff', chi2: bool=False):
     # open files

@@ -356,7 +356,12 @@ def get_jets(arrays, n_tops, n_targets, njets, nfjets):
     ################################
     # Pre-selection cut(s) and ordering
     #  -> what cuts we apply depends on what phase-space (and benchmark) we're targeting
-    event_mask = (ak.num(pt[pt > MIN_JET_PT]) >= 3*n_tops)  # resolved-like training
+    # event_mask = (ak.num(pt[pt > MIN_JET_PT]) >= 3*n_tops)  # resolved-like training
+    event_mask = (
+        ak.num(pt[pt > MIN_JET_PT])             # resolved-like
+        + 3*ak.num(fj_pt[fj_pt > MIN_FJET_PT])  # boosted-like
+        >= 3
+    )  # "at least 1 top should be reconstructable at least 1 way"
     print('-'*60+'\n'+f'Nevts before pre-selection: {ak.num(event_mask, axis=0)}')
     print(f'Nevts passing Jet (Reco) event pre-selection: {ak.sum(event_mask, axis=0)}')
 
