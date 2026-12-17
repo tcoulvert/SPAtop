@@ -388,10 +388,18 @@ def get_datasets(arrays, file_type, n_tops, n_targets, min_valid_targets):  # no
     return datasets
 
 def process_file(file_name, file_type, out_file, train_frac, n_tops, n_targets, min_valid_targets):
+    xrdcmd = 'xrdcp'
+    try:
+        subprocess.run([xrdcmd, '--help'])
+    except Exception as err:
+        if 'No such file or directory' in err.strerror: 
+            xrdcmd = 'eoscp'; print('using \'eos\' rather than \'xrd\' commands')
+
     try:
         if re.match('root://', file_name):
             current_file_name = 'tmp_'+('train_' if 'training' in out_file else 'test_')+file_name.split('/')[-1]
-            subprocess.run(['xrdcp', '-f', file_name, current_file_name])
+            if os.path.exists(current_file_name): os.remove(current_file_name)
+            subprocess.run([xrdcmd, file_name, current_file_name])
         else:
             current_file_name = file_name
         with uproot.open(current_file_name) as in_file:
@@ -550,10 +558,17 @@ def main(in_files, in_file_type, out_file, train_frac, n_tops, n_targets, min_va
     all_datasets = {}
     expanded_in_files = []
 
+    xrdcmd = 'xrdfs'
+    try:
+        subprocess.run([xrdcmd, '--help'])
+    except Exception as err:
+        if 'No such file or directory' in err.strerror: 
+            xrdcmd = 'eos'; print('using \'eos\' rather than \'xrd\' commands')
+
     for file_name in in_files:
         if re.match('root://', file_name):
-            print(' '.join(['xrdfs', '//'.join(file_name.split('//')[:2])+'/', 'ls', '-R', '/'+file_name.split('//')[2]]))
-            xrdfs_files = subprocess.run(['xrdfs', '//'.join(file_name.split('//')[:2])+'/', 'ls', '-SR', '/'+file_name.split('//')[2]], capture_output=True, text=True)
+            print(' '.join([xrdcmd, '//'.join(file_name.split('//')[:2])+'/', 'ls', '-R', '/'+file_name.split('//')[2]]))
+            xrdfs_files = subprocess.run([xrdcmd, '//'.join(file_name.split('//')[:2])+'/', 'ls', '-SR', '/'+file_name.split('//')[2]], capture_output=True, text=True)
             expanded_in_files.extend([
                 '//'.join(file_name.split('//')[:2])+'/'+xrdfs_file for xrdfs_file in xrdfs_files.stdout.split() 
                 if xrdfs_file.endswith('.root')
