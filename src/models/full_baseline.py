@@ -20,7 +20,7 @@ N_TOPS = 2
 TOP_MASS = 172.52  # GeV
 TOP_SIGMA = 20.
 W_MASS = 80.37  # GeV
-W_SIGMA = 14.
+W_SIGMA = 12.
 
 AK8_SIZE = 0.8
 AK5_SIZE = 0.5
@@ -142,6 +142,7 @@ _fjets_["index"] = ak.local_index(_fjets_, axis=1)
 ################################################
 dataset = {}
 n_selected_tops = ak.zeros_like(evt_order)
+
 ################################################
 # Fill Boosted events
 fjets = ak.mask(_fjets_, fj_mask)
@@ -423,4 +424,6 @@ if MAKEOUT:
 # Plot FR and SR Top χ² histograms
 if PLOTCHI2: 
     plot_chi2(fr_selected_chi2, 'FR', cut=CHI2_FR_CUT, bins_=50)
+    plot_chi2(fr_selected_chi2, 'FR', cut=20.0, bins_=50)
     plot_chi2(sr_selected_chi2, 'SR', cut=CHI2_SR_CUT, bins_=50)
+    plot_chi2(sr_selected_chi2, 'SR', cut=15.0, bins_=50)

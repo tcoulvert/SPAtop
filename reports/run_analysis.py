@@ -9,18 +9,12 @@ vector.register_awkward()
 from src.analysis.plot import plot_pur_eff_w_dict
 
 if len(sys.argv) < 2: raise Exception('You need to provide path to config.')
-with open(sys.argv[1], 'r') as f:
-    config = json.load(f)
 
-if not os.path.exists(config['save_path']):
-    os.makedirs(config['save_path'])
-
-bins_dict = {
-    'FR': np.arange(0, 300, 10),
-    'SRqq': np.arange(100, 400, 10),
-    'SRbq': np.arange(100, 400, 10),
-    'FB': np.arange(400, 1000, 50),
-    'all': np.arange(0, 1000, 50),
-}
-
-plot_pur_eff_w_dict(config['files'], config['save_path'], proj_name='SPAtop', bins_dict=bins_dict)
+for filepath in sys.argv[1:]:
+    with open(filepath, 'r') as f:
+        config = json.load(f)
+    
+    if not os.path.exists(config['save_path']):
+        os.makedirs(config['save_path'])
+    
+    plot_pur_eff_w_dict(config['files'], config['save_path'], proj_name='SPAtop', bins_dict=config["bins"])

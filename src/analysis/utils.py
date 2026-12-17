@@ -1,6 +1,8 @@
+import copy
 import itertools
 
 import awkward as ak
+import hist
 import numba as nb
 import numpy as np
 from hist.intervals import clopper_pearson_interval
@@ -175,39 +177,32 @@ def digiflow(arr: np.ndarray, bins: np.ndarray, allow_underflow: bool=False, all
 
 def pureff(func):
     # calculate purity/efficiency
-    def calc_pureff(LUT, bins, type_: str=''):
+    def calc_pureff(LUT: np.ndarray, bins: tuple[float, float, float], type_: str=''):
         if LUT is None: return None, None
 
         retrieved, pt = func(LUT, bins, type_=type_)
 
-        Tops = np.array([top for top in LUT])
+        denom = hist.Hist(hist.axis.Regular(*bins, name="pt", flow=False))
+        num = copy.deepcopy(denom)
+        
+        denom.fill(pt=pt)
+        num.fill(pt=pt[retrieved.astype(bool)])
+        ratio = num / denom
+        
+        errs = np.abs(clopper_pearson_interval(num=num.values(), denom=denom.values()) - ratio)
 
-        Tops_inds = digiflow(pt, bins)  # index 1 is pt
-
-        correctTruth_per_bin = []
-        for bin_i in range(1, len(bins)+1):
-            correctTruth_per_bin.append(retrieved[Tops_inds == bin_i])  # index 0 is correct prediction
-        correctTruth_per_bin = ak.Array(correctTruth_per_bin)
-
-        means = ak.mean(correctTruth_per_bin, axis=-1)
-
-        errs = np.abs(
-            clopper_pearson_interval(num=ak.sum(correctTruth_per_bin, axis=-1), denom=ak.num(correctTruth_per_bin, axis=-1))
-            - means
-        )
-
-        return means, errs
+        return ratio, errs
     return calc_pureff
 
 @pureff
-def calc_pur(LUT, bins, type_: str=''):
+def calc_pur(LUT: np.ndarray, bins: tuple[float, float, float], type_: str=''):
     predicted = LUT.flatten()[3::LUT.shape[-1]]
     matched = LUT.flatten()[1::LUT.shape[-1]]
     reco_pt = LUT.flatten()[5::LUT.shape[-1]]
 
     prediction_mask = (predicted == 1)
     retrieved = matched[prediction_mask]
-    print(f"{type_} Avg. purity = {np.mean(retrieved, axis=None)}")
+    print(f"{type_} Avg. purity = {np.mean(retrieved, axis=None):.2f}")
     pt = reco_pt[prediction_mask]
     return retrieved, pt
 
@@ -219,6 +214,6 @@ def calc_eff(LUT, bins, type_: str=''):
 
     target_mask = (valid == 1)
     retrieved = matched[target_mask]
-    print(f"{type_} Avg. efficiency = {np.mean(retrieved, axis=None)}")
+    print(f"{type_} Avg. efficiency = {np.mean(retrieved, axis=None):.2f}")
     pt = gen_pt[target_mask]
     return retrieved, pt

@@ -17,10 +17,6 @@ vec.register_awkward()
 hep.style.use(hep.style.ROOT)
 
 N_TOPS = 2
-# TOP_MASS = 172.52  # GeV
-# TOP_SIGMA = 20.
-# W_MASS = 80.37  # GeV
-# W_SIGMA = 14.
 
 AK8_SIZE = 0.8
 AK5_SIZE = 0.5
